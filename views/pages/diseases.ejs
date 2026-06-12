@@ -1,0 +1,87 @@
+<%- include('../partials/head', { title: 'Disease Management' }) %>
+<div class="app-wrapper">
+  <%- include('../partials/sidebar', { currentPage: 'diseases' }) %>
+  <div class="main-content">
+    <%- include('../partials/topbar', { title: 'Disease Management' }) %>
+    <div class="page-body">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div><h5 class="mb-0 text-green">Disease Management</h5><small class="text-muted"><%=diseases.length%> diseases &middot; <%=categories.length%> categories</small></div>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addDiseaseModal"><i class="bi bi-plus me-1"></i>Add Disease</button>
+      </div>
+      <div class="card mb-3"><div class="card-body py-2">
+        <form method="GET"><input type="text" name="search" class="form-control form-control-sm" placeholder="Search diseases…" value="<%=filters.search||''%>"/></form>
+      </div></div>
+      <% const grouped = {}; diseases.forEach(d=>{ if(!grouped[d.category_name]) grouped[d.category_name]=[]; grouped[d.category_name].push(d); }); %>
+      <% Object.entries(grouped).forEach(([cat, list])=>{ %>
+      <div class="card mb-2">
+        <div class="card-header d-flex align-items-center gap-2" style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#cat_<%=cat.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'')%>">
+          <i class="bi bi-hospital text-green"></i>
+          <span class="fw-semibold"><%=cat%></span>
+          <span class="badge bg-primary ms-1"><%=list.length%></span>
+          <i class="bi bi-chevron-down ms-auto"></i>
+        </div>
+        <div class="collapse" id="cat_<%=cat.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'')%>">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Disease</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                <% list.forEach(d=>{ %>
+                <tr>
+                  <td><span class="fw-medium" style="font-size:13px;"><%=d.disease_name%></span></td>
+                  <td><small class="text-muted"><%=d.description||'—'%></small></td>
+                  <td><span class="badge <%=d.is_active?'bg-success':'bg-secondary'%>"><%=d.is_active?'Active':'Inactive'%></span></td>
+                  <td>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="editDisease(<%- JSON.stringify(d) %>)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-sm <%=d.is_active?'btn-outline-danger':'btn-outline-success'%>" onclick="toggleDisease(<%=d.disease_id%>)">
+                      <i class="bi <%=d.is_active?'bi-slash-circle':'bi-check-circle'%>"></i>
+                    </button>
+                  </td>
+                </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <% }) %>
+    </div>
+  </div>
+</div>
+<div class="modal fade" id="addDiseaseModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="disModalTitle">Add Disease</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <form id="diseaseForm"><input type="hidden" id="diseaseId"/>
+      <div class="modal-body row g-2">
+        <div class="col-12"><label class="form-label">Category *</label><input type="text" name="category_name" id="dissCat" class="form-control" required placeholder="e.g. Musculoskeletal Disorders"/></div>
+        <div class="col-12"><label class="form-label">Disease Name *</label><input type="text" name="disease_name" id="dissName" class="form-control" required/></div>
+        <div class="col-12"><label class="form-label">Description</label><textarea name="description" id="dissDesc" class="form-control" rows="2"></textarea></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary btn-sm">Save</button></div>
+    </form>
+  </div></div>
+</div>
+<script>
+let editingDiseaseId = null;
+function editDisease(d) {
+  editingDiseaseId = d.disease_id;
+  document.getElementById('disModalTitle').textContent = 'Edit Disease';
+  document.getElementById('dissCat').value = d.category_name;
+  document.getElementById('dissName').value = d.disease_name;
+  document.getElementById('dissDesc').value = d.description||'';
+  openModal('addDiseaseModal');
+}
+document.getElementById('diseaseForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(this));
+  try {
+    if (editingDiseaseId) { await API.put('/api/diseases/'+editingDiseaseId, data); }
+    else { await API.post('/api/diseases', data); }
+    showToast('Saved'); closeModal('addDiseaseModal'); location.reload();
+  } catch(err) { showToast(err.message,'error'); }
+});
+async function toggleDisease(id) {
+  await API.patch('/api/diseases/'+id+'/toggle-status');
+  location.reload();
+}
+</script>
+<%- include('../partials/scripts') %>
